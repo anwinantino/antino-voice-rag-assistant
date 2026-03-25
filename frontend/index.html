@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antino Voice Intelligence (Live)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #09090b;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.6);
+            --orb-size: 200px;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: #fafafa;
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        h1 {
+            position: absolute;
+            top: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            font-size: 1.5rem;
+            background: linear-gradient(90deg, #a855f7, #6366f1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* The Orb System */
+        .orb-container {
+            position: relative;
+            width: var(--orb-size);
+            height: var(--orb-size);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 2rem;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        .orb {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8), #a5b4fc, #6366f1, #312e81);
+            box-shadow: 0 0 40px var(--accent-glow), inset 0 0 20px rgba(255, 255, 255, 0.5);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: idleOrb 4s infinite alternate ease-in-out;
+        }
+
+        /* States */
+        .orb.listening {
+            background: radial-gradient(circle at 30% 30%, #fca5a5, #ef4444, #7f1d1d);
+            box-shadow: 0 0 60px rgba(239, 68, 68, 0.8), inset 0 0 30px rgba(255, 255, 255, 0.6);
+            animation: listenOrb 1s infinite alternate ease-in-out;
+            transform: scale(1.1);
+        }
+
+        .orb.thinking {
+            background: conic-gradient(from 0deg, #6366f1, #ec4899, #a855f7, #6366f1);
+            box-shadow: 0 0 50px rgba(168, 85, 247, 0.6);
+            animation: thinkOrb 2s infinite linear;
+        }
+
+        .orb.speaking {
+            background: radial-gradient(circle at 30% 30%, #e9d5ff, #a855f7, #4c1d95);
+            box-shadow: 0 0 70px rgba(168, 85, 247, 0.9);
+            animation: speakOrb 0.3s infinite alternate ease-out;
+        }
+
+        @keyframes idleOrb {
+            0% {
+                transform: scale(1) translateY(0);
+                filter: hue-rotate(0deg);
+            }
+
+            100% {
+                transform: scale(1.05) translateY(-5px);
+                filter: hue-rotate(15deg);
+            }
+        }
+
+        @keyframes listenOrb {
+            0% {
+                border-radius: 50%;
+            }
+
+            50% {
+                border-radius: 45% 55% 50% 50%;
+            }
+
+            100% {
+                border-radius: 55% 45% 40% 60%;
+                transform: scale(1.15);
+            }
+        }
+
+        @keyframes thinkOrb {
+            0% {
+                transform: rotate(0deg);
+                border-radius: 50%;
+            }
+
+            50% {
+                border-radius: 40% 60% 60% 40%;
+            }
+
+            100% {
+                transform: rotate(360deg);
+                border-radius: 50%;
+            }
+        }
+
+        @keyframes speakOrb {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
+            }
+
+            100% {
+                transform: scale(1.1);
+                box-shadow: 0 0 90px rgba(217, 70, 239, 1);
+            }
+        }
+
+        /* Text Display Area */
+        .transcript-box {
+            position: absolute;
+            bottom: 15%;
+            width: 80%;
+            max-width: 600px;
+            text-align: center;
+            min-height: 80px;
+        }
+
+        .user-text {
+            color: #94a3b8;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            font-style: italic;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .ai-text {
+            color: #f8fafc;
+            font-size: 1.4rem;
+            font-weight: 400;
+            line-height: 1.4;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        /* Helpers */
+        .instruction {
+            position: absolute;
+            bottom: 5%;
+            color: #52525b;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .visible {
+            opacity: 1 !important;
+        }
+
+        /* Sidebar System */
+        .settings-btn {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: color 0.3s;
+            z-index: 100;
+        }
+
+        .settings-btn:hover {
+            color: #f8fafc;
+        }
+
+        .sidebar {
+            position: absolute;
+            top: 0;
+            right: -400px;
+            width: 350px;
+            height: 100vh;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 90;
+            padding: 80px 20px 20px 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .sidebar.open {
+            right: 0;
+        }
+
+        .sidebar h2 {
+            font-size: 1.1rem;
+            color: #e2e8f0;
+            margin: 0 0 10px 0;
+            font-weight: 400;
+        }
+
+        .sidebar input {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+            font-family: inherit;
+        }
+
+        .sidebar input:focus {
+            outline: none;
+            border-color: #6366f1;
+        }
+
+        .sidebar button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, #6366f1, #a855f7);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            transition: opacity 0.3s;
+        }
+
+        .sidebar button:hover {
+            opacity: 0.9;
+        }
+
+        .form-res {
+            font-size: 0.9rem;
+            color: #10b981;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            margin-top: 15px;
+            display: none;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #6366f1, #a855f7);
+            transition: width 0.3s ease;
+        }
+
+        /* Text Chat Bottom Bar */
+        .text-input-container {
+            position: absolute;
+            bottom: 30px;
+            width: 80%;
+            max-width: 600px;
+            display: flex;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            padding: 10px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .text-input-container input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-family: inherit;
+            font-size: 1rem;
+            padding: 0 15px;
+            outline: none;
+        }
+
+        .text-input-container button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: #6366f1;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .text-input-container button:hover {
+            background: #a855f7;
+        }
+    </style>
+</head>
+
+<body>
+
+    <button class="settings-btn" onclick="toggleSidebar()">⚙️</button>
+
+    <div class="sidebar" id="sidebar">
+        <div>
+            <h2>🌍 Web Knowledge Ingestion</h2>
+            <input type="text" id="urlInput" placeholder="https://www.antino.com/...">
+            <button onclick="uploadUrl()">Scrape & Train URL</button>
+            <div id="urlRes" class="form-res"></div>
+            <div id="urlProgressContainer" class="progress-container">
+                <div id="urlProgressBar" class="progress-bar"></div>
+            </div>
+        </div>
+
+        <div style="margin-top:20px;">
+            <h2>📄 Document Ingestion</h2>
+            <input type="file" id="docInput" accept=".txt,.pdf">
+            <button onclick="uploadDocument()">Upload & Train Document</button>
+            <div id="docRes" class="form-res"></div>
+            <div id="docProgressContainer" class="progress-container">
+                <div id="docProgressBar" class="progress-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <h1>Antino Live</h1>
+
+    <div class="orb-container" onclick="toggleRecord()">
+        <div class="orb" id="orb"></div>
+    </div>
+
+    <div class="transcript-box">
+        <div class="user-text" id="userText">"..."</div>
+        <div class="ai-text" id="aiText"></div>
+    </div>
+
+    <div class="instruction" id="statusText">Tap orb to speak</div>
+
+    <div class="text-input-container">
+        <input type="text" id="chatInput" placeholder="Type a message..." onkeypress="handleEnter(event)">
+        <button onclick="sendText()">➤</button>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8010/api';
+        const orb = document.getElementById('orb');
+        const userTextEl = document.getElementById('userText');
+        const aiTextEl = document.getElementById('aiText');
+        const statusText = document.getElementById('statusText');
+        const sidebar = document.getElementById('sidebar');
+
+        function toggleSidebar() {
+            sidebar.classList.toggle('open');
+        }
+
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        // --- Audio Playback Queue ---
+        let audioQueue = [];
+        let isPlaying = false;
+        let currentAudio = null;
+
+        function setOrbState(state) {
+            orb.className = 'orb'; // reset
+            if (state) orb.classList.add(state);
+
+            if (state === 'listening') statusText.innerText = "Tap again to stop & ask";
+            else if (state === 'thinking') statusText.innerText = "Analyzing audio...";
+            else if (state === 'speaking') statusText.innerText = "AI speaking...";
+            else statusText.innerText = "Tap orb to begin";
+        }
+
+        // --- WebRTC Microphone Recording ---
+        async function toggleRecord() {
+            if (isRecording) {
+                // STOP Recording & Send
+                mediaRecorder.stop();
+                isRecording = false;
+                setOrbState('thinking');
+            } else {
+                // START Recording
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.addEventListener('dataavailable', e => audioChunks.push(e.data));
+
+                    mediaRecorder.addEventListener('stop', () => {
+                        const blob = new Blob(audioChunks, { type: 'audio/wav' });
+                        sendVoiceStream(blob);
+                    });
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    setOrbState('listening');
+
+                    // Reset text UI
+                    userTextEl.innerText = "Listening...";
+                    userTextEl.classList.add('visible');
+                    aiTextEl.innerText = "";
+                    aiTextEl.classList.remove('visible');
+                    audioQueue = []; // Clear previous queues
+                    if (currentAudio) currentAudio.pause();
+
+                } catch (err) {
+                    alert("Microphone access denied or unavailable.");
+                }
+            }
+        }
+
+        // --- SSE Stream Processing ---
+        async function sendVoiceStream(blob) {
+            const formData = new FormData();
+            formData.append('audio', blob, 'recording.wav');
+
+            try {
+                const response = await fetch(`${API_URL}/voice-chat-stream`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("Backend error");
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    // Parse SSE lines
+                    let lines = buffer.split('\n\n');
+                    buffer = lines.pop(); // keep remainder
+
+                    for (let line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+
+                                if (data.error) {
+                                    aiTextEl.innerText = data.error;
+                                    aiTextEl.classList.add('visible');
+                                    setOrbState('');
+                                }
+                                else if (data.transcription) {
+                                    userTextEl.innerText = `"${data.transcription}"`;
+                                }
+                                else if (data.text && data.audio) {
+                                    // Chunk arrived! Queue it!
+                                    aiTextEl.innerText = data.text;
+                                    aiTextEl.classList.add('visible');
+                                    queueAudioChunk(data.audio);
+                                }
+                                else if (data.done) {
+                                    // Stream finished arriving. But audio might still be queuing/playing.
+                                }
+                            } catch (e) {
+                                console.error("JSON parse error on SSE slice", e);
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                aiTextEl.innerText = "Connection failed.";
+                aiTextEl.classList.add('visible');
+                setOrbState('');
+            }
+        }
+
+        // --- Seamless Queue Playback ---
+        function queueAudioChunk(base64str) {
+            audioQueue.push(base64str);
+            if (!isPlaying) {
+                playNextChunk();
+            }
+        }
+
+        function playNextChunk() {
+            if (audioQueue.length === 0) {
+                isPlaying = false;
+                setOrbState(''); // Back to idle
+                return;
+            }
+
+            isPlaying = true;
+            setOrbState('speaking');
+
+            const base64str = audioQueue.shift();
+            const audioSrc = "data:audio/mp3;base64," + base64str;
+            currentAudio = new Audio(audioSrc);
+
+            currentAudio.addEventListener('ended', () => {
+                playNextChunk();
+            });
+
+            currentAudio.play().catch(e => {
+                console.error("Audio playback failed", e);
+                playNextChunk(); // Skip fail
+            });
+        }
+
+        // --- Text Chat Logic ---
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendText();
+        }
+
+        async function sendText() {
+            const inputEl = document.getElementById('chatInput');
+            const query = inputEl.value.trim();
+            if (!query) return;
+
+            inputEl.value = ''; // Clear box
+
+            // Stop any playing audio
+            if (mediaRecorder && isRecording) toggleRecord();
+            if (currentAudio) currentAudio.pause();
+            audioQueue = []; // Clear previous queues
+
+            setOrbState('thinking');
+            userTextEl.innerText = `"${query}"`;
+            userTextEl.classList.add('visible');
+            aiTextEl.innerText = "";
+            aiTextEl.classList.remove('visible');
+
+            try {
+                const response = await fetch(`${API_URL}/text-chat-stream`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query })
+                });
+
+                if (!response.ok) throw new Error("Backend error");
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    let lines = buffer.split('\n\n');
+                    buffer = lines.pop(); // keep remainder
+
+                    for (let line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                if (data.error) {
+                                    aiTextEl.innerText = data.error;
+                                    aiTextEl.classList.add('visible');
+                                    setOrbState('');
+                                }
+                                else if (data.text && data.audio) {
+                                    aiTextEl.innerText = data.text;
+                                    aiTextEl.classList.add('visible');
+                                    queueAudioChunk(data.audio);
+                                }
+                            } catch (e) {
+                                console.error("JSON parse error", e);
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                aiTextEl.innerText = "Connection failed.";
+                aiTextEl.classList.add('visible');
+                setOrbState('');
+            }
+        }
+
+        // --- Ingestion Upload Functions ---
+        async function uploadUrl() {
+            const url = document.getElementById('urlInput').value;
+            const resEl = document.getElementById('urlRes');
+            const progCon = document.getElementById('urlProgressContainer');
+            const progBar = document.getElementById('urlProgressBar');
+            if (!url) return;
+
+            resEl.innerText = "Initiating scrape...";
+            resEl.style.color = "#94a3b8";
+            progCon.style.display = 'block';
+            progBar.style.width = '0%';
+
+            try {
+                const res = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+
+                pollIngestionStatus(data.task_id, resEl, progCon, progBar);
+            } catch (err) {
+                resEl.style.color = "#ef4444";
+                resEl.innerText = "Failed: " + err.message;
+                progCon.style.display = 'none';
+            }
+        }
+
+        async function uploadDocument() {
+            const fileInput = document.getElementById('docInput');
+            const resEl = document.getElementById('docRes');
+            const progCon = document.getElementById('docProgressContainer');
+            const progBar = document.getElementById('docProgressBar');
+            if (fileInput.files.length === 0) return;
+
+            resEl.innerText = "Uploading file...";
+            resEl.style.color = "#94a3b8";
+            progCon.style.display = 'block';
+            progBar.style.width = '0%';
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                const res = await fetch(`${API_URL}/upload/document`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+
+                pollIngestionStatus(data.task_id, resEl, progCon, progBar);
+            } catch (err) {
+                resEl.style.color = "#ef4444";
+                resEl.innerText = "Upload failed: " + err.message;
+                progCon.style.display = 'none';
+            }
+        }
+
+        async function pollIngestionStatus(taskId, resEl, progCon, progBar) {
+            const interval = setInterval(async () => {
+                try {
+                    const res = await fetch(`${API_URL}/ingestion-status/${taskId}`);
+                    const data = await res.json();
+
+                    if (data.progress === -1) {
+                        clearInterval(interval);
+                        resEl.style.color = "#ef4444";
+                        resEl.innerText = "Ingestion failed during processing.";
+                        progCon.style.display = 'none';
+                    } else {
+                        progBar.style.width = data.progress + "%";
+                        if (data.progress >= 100) {
+                            clearInterval(interval);
+                            resEl.style.color = "#10b981";
+                            resEl.innerText = "Training complete! Pinecone updated.";
+                            setTimeout(() => {
+                                progCon.style.display = 'none';
+                            }, 1000);
+                        }
+                    }
+                } catch (e) {
+                    console.error("Polling error", e);
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>
